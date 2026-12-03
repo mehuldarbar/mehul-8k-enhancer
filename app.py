@@ -1,4 +1,4 @@
-import os, subprocess
+import os, subprocess, glob
 import imageio_ffmpeg
 from flask import Flask, request, render_template_string, send_from_directory
 
@@ -15,7 +15,7 @@ HTML = '''
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mehul Darbar Developer 🦁🚩 - 8K Video Enhancer</title>
+<title>Mehul Darbar Developer 🦁🚩 - 4K Video Enhancer</title>
 <style>
   body { background: #090d16; color: #fff; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; padding: 15px; margin: 0; }
   .card { background: #131a29; padding: 20px; border-radius: 16px; width: 100%; max-width: 440px; border: 1px solid #ff980066; box-shadow: 0 0 25px rgba(255,152,0,0.2); }
@@ -38,25 +38,24 @@ HTML = '''
 <body>
 <div class="card">
   <h2>Mehul Darbar Developer 🦁🚩</h2>
-  <div class="sub">AI 4K & 8K ULTRA VIDEO ENHANCER</div>
-  <form method="POST" enctype="multipart/form-data" onsubmit="document.getElementById('spin').style.display='block'; document.getElementById('msg').innerText='Cloud par 4K/8K Rendering chal rahi hai... Wait karein ⏳'">
+  <div class="sub">AI 4K ULTRA VIDEO ENHANCER</div>
+  <form method="POST" enctype="multipart/form-data" onsubmit="document.getElementById('spin').style.display='block'; document.getElementById('msg').innerText='4K Ultra HD Rendering chal rahi hai... Wait karein ⏳'">
     <label>1. Video Select Karein:</label>
     <input type="file" name="video" accept="video/*" required>
     
-    <label>2. Output Resolution (4K / 8K):</label>
+    <label>2. Output Quality:</label>
     <select name="res">
-      <option value="2560:-2">2K QHD (Fast Crisp)</option>
-      <option value="3840:-2" selected>4K Ultra HD (3840p)</option>
-      <option value="7680:-2">8K Extreme Ultra HD (7680p)</option>
+      <option value="3840:-2" selected>4K Ultra HD (3840p Pro)</option>
+      <option value="1920:-2">1080p Full HD (Backup Fast)</option>
     </select>
 
     <label>3. Enhancement Mode:</label>
     <select name="mode">
-      <option value="crisp">Pro Crisp (Denoise + 4K Sharpen + HDR)</option>
-      <option value="ultra">Ultra Sharp + Vibrant Colors</option>
+      <option value="crisp">4K Pro Crisp (Topaz Sharpen + HDR)</option>
+      <option value="ultra">4K Extreme Sharp + Vibrant Colors</option>
     </select>
 
-    <button type="submit">🚀 Enhance & Preview</button>
+    <button type="submit">🚀 Enhance to 4K & Preview</button>
   </form>
 
   <div class="loader" id="spin"></div>
@@ -64,9 +63,9 @@ HTML = '''
 
   {% if out_file %}
     <div class="preview-box">
-      <div class="preview-title">✨ Enhanced Preview Ready</div>
+      <div class="preview-title">✨ 4K Enhanced Preview Ready</div>
       <video controls autoplay loop playsinline src="/preview/{{ out_file }}"></video>
-      <a class="dl" href="/download/{{ out_file }}">⬇️ Save 4K/8K Video</a>
+      <a class="dl" href="/download/{{ out_file }}">⬇️ Save 4K Video</a>
     </div>
   {% endif %}
   <div class="footer">Powered by Mehul Darbar Developer 🦁🚩</div>
@@ -75,26 +74,39 @@ HTML = '''
 </html>
 '''
 
+def cleanup():
+    for folder in [UPLOAD_FOLDER, OUTPUT_FOLDER]:
+        for f in glob.glob(os.path.join(folder, '*')):
+            try: os.remove(f)
+            except: pass
+
 @app.route('/', methods=['GET', 'POST'])
 def index():
     if request.method == 'POST':
+        cleanup()
         f = request.files['video']
         res = request.form['res']
         mode = request.form['mode']
-        in_path = os.path.join(UPLOAD_FOLDER, f.filename)
-        out_name = "MehulDarbar_8K_" + os.path.splitext(f.filename)[0] + ".mp4"
+        in_path = os.path.join(UPLOAD_FOLDER, "input.mp4")
+        out_name = "MehulDarbar_4K_" + os.path.splitext(f.filename)[0] + ".mp4"
         out_path = os.path.join(OUTPUT_FOLDER, out_name)
         f.save(in_path)
 
         if mode == 'crisp':
-            vf = f"scale={res}:flags=bicubic,unsharp=5:5:1.25:5:5:0.0,eq=contrast=1.10:saturation=1.22"
+            vf = f"scale={res}:flags=bilinear,unsharp=3:3:1.3:3:3:0.0,eq=contrast=1.12:saturation=1.24"
         else:
-            vf = f"scale={res}:flags=bicubic,unsharp=5:5:1.55:5:5:0.0,eq=contrast=1.15:saturation=1.32:brightness=0.02"
+            vf = f"scale={res}:flags=bilinear,unsharp=3:3:1.6:3:3:0.0,eq=contrast=1.16:saturation=1.35:brightness=0.02"
 
-        cmd = [FFMPEG_EXE, '-y', '-i', in_path, '-vf', vf, '-c:v', 'libx264', '-crf', '19', '-preset', 'ultrafast', '-c:a', 'copy', out_path]
+        cmd = [
+            FFMPEG_EXE, '-y', '-threads', '1', '-i', in_path,
+            '-vf', vf, '-c:v', 'libx264', '-crf', '21',
+            '-preset', 'ultrafast', '-maxrate', '5M', '-bufsize', '2M',
+            '-c:a', 'copy', out_path
+        ]
         subprocess.run(cmd)
-        return render_template_string(HTML, status="Video Ready! Neeche Preview dekhein ✅", out_file=out_name)
-    return render_template_string(HTML, status="Video chunein aur Enhance dabayein", out_file=None)
+        if os.path.exists(in_path): os.remove(in_path)
+        return render_template_string(HTML, status="4K Video Ready! Neeche Preview dekhein ✅", out_file=out_name)
+    return render_template_string(HTML, status="Video chunein aur Enhance to 4K dabayein", out_file=None)
 
 @app.route('/preview/<filename>')
 def preview(filename):
@@ -107,4 +119,3 @@ def download(filename):
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=port)
-      
